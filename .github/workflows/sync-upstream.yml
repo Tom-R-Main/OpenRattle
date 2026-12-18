@@ -1,0 +1,169 @@
+name: Sync Upstream (anthropics/rattle)
+
+# Lightweight git-only mirror check (~10s, zero Rust/Lean builds).
+# Cost protection: opening a sync PR NEVER auto-triggers CI workflows;
+# @Tom-R-Main reviews the sync PR first, then applies `ci:approved` (or runs
+# `workflow_dispatch`) to run governance/AnTT CI.
+on:
+  schedule:
+    - cron: "15 6 * * *"
+  workflow_dispatch:
+    inputs:
+      open_pr:
+        description: "Open a sync PR into main when upstream-main advances"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync-upstream:
+    name: Fast-forward upstream-main & open sync PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+          # Optional: configure OPENRATTLE_SYNC_TOKEN (with workflows scope) only if
+          # upstream ever adds files under .github/workflows/. Falls back to github.token.
+          token: ${{ secrets.OPENRATTLE_SYNC_TOKEN || github.token }}
+
+      - name: Configure git identity
+        run: |
+          git config user.name "openrattle-bot[bot]"
+          git config user.email "openrattle-bot[bot]@users.noreply.github.com"
+
+      - name: Fetch upstream anthropics/rattle main (read-only)
+        run: |
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream https://github.com/anthropics/rattle.git
+          git remote set-url --push upstream no_push
+          git fetch --no-tags upstream main:refs/remotes/upstream/main
+
+      - name: Fast-forward upstream-main and evaluate drift
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.OPENRATTLE_SYNC_TOKEN || github.token }}
+          OPEN_PR: ${{ github.event_name != 'workflow_dispatch' || inputs.open_pr }}
+        run: |
+          set -euo pipefail
+
+          upsert_issue() {
+            local title="$1"
+            local body="$2"
+            local existing_num
+            existing_num="$(gh issue list --state open --search "in:title \"${title}\"" --json number,title --jq ".[] | select(.title == \"${title}\") | .number" | head -n 1 || true)"
+            if [[ -n "$existing_num" ]]; then
+              gh issue comment "$existing_num" --body "$body" || true
+            else
+              gh issue create --title "$title" --body "$body" || true
+            fi
+          }
+
+          UPSTREAM_SHA="$(git rev-parse refs/remotes/upstream/main)"
+          SHORT_SHA="${UPSTREAM_SHA:0:9}"
+          echo "upstream_sha=${UPSTREAM_SHA}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+          if git show-ref --verify --quiet refs/remotes/origin/upstream-main; then
+            CURRENT_UPSTREAM="$(git rev-parse refs/remotes/origin/upstream-main)"
+          else
+            CURRENT_UPSTREAM=""
+          fi
+
+          if [[ -n "$CURRENT_UPSTREAM" ]]; then
+            if ! git merge-base --is-ancestor "$CURRENT_UPSTREAM" "$UPSTREAM_SHA"; then
+              echo "ERROR: upstream/main is NOT a fast-forward of upstream-main (${CURRENT_UPSTREAM} -> ${UPSTREAM_SHA})."
+              upsert_issue \
+                "Upstream sync drift: non-fast-forward history on anthropics/rattle (${SHORT_SHA})" \
+                "$(printf 'Automated sync refused to force-push `upstream-main`.\n\n- Current `upstream-main`: `%s`\n- Fetched `anthropics/rattle` `main`: `%s`\n\nPlease inspect manually per `UPSTREAM_SYNC.md`.' "$CURRENT_UPSTREAM" "$UPSTREAM_SHA")"
+              exit 1
+            fi
+          fi
+
+          if [[ "$CURRENT_UPSTREAM" != "$UPSTREAM_SHA" ]]; then
+            echo "Fast-forwarding upstream-main: ${CURRENT_UPSTREAM:-<new>} -> ${UPSTREAM_SHA}"
+            git push origin "refs/remotes/upstream/main:refs/heads/upstream-main"
+            echo "upstream_advanced=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "upstream-main is already at ${UPSTREAM_SHA}"
+            echo "upstream_advanced=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          # Check whether upstream-main is already merged into origin/main
+          if git merge-base --is-ancestor "$UPSTREAM_SHA" refs/remotes/origin/main; then
+            echo "origin/main already contains upstream-main (${SHORT_SHA}). Nothing to sync."
+            exit 0
+          fi
+
+          if [[ "$OPEN_PR" != "true" ]]; then
+            echo "open_pr=false; skipping sync PR creation."
+            exit 0
+          fi
+
+          SYNC_BRANCH="sync/upstream-${SHORT_SHA}"
+          EXISTING_PR="$(gh pr list --head "$SYNC_BRANCH" --base main --state open --json url --jq '.[0].url // empty')"
+          if [[ -n "$EXISTING_PR" ]]; then
+            echo "Sync PR already open for ${SHORT_SHA}: ${EXISTING_PR} (skipping duplicate merge/push)."
+            exit 0
+          fi
+
+          COMMIT_LOG="$(git log --oneline --max-count=30 "refs/remotes/origin/main..${UPSTREAM_SHA}")"
+
+          git checkout -B "$SYNC_BRANCH" refs/remotes/origin/main
+          if git merge --no-ff --no-edit "$UPSTREAM_SHA"; then
+            git push --force-with-lease origin "HEAD:refs/heads/${SYNC_BRANCH}"
+            gh pr create \
+              --base main \
+              --head "$SYNC_BRANCH" \
+              --title "chore(sync): merge upstream anthropics/rattle (${SHORT_SHA})" \
+              --body "$(cat <<EOF
+          Automated upstream sync from \`anthropics/rattle\` \`main\` (\`${UPSTREAM_SHA}\`).
+
+          > **Cost-protection gate active:** CI does not run automatically on PRs. Review the upstream diff below, then apply the \`ci:approved\` label (or run \`workflow_dispatch\`) to run governance and AnTT CI.
+
+          ### Upstream commits included
+          \`\`\`text
+          ${COMMIT_LOG}
+          \`\`\`
+
+          ### Merge checklist
+          - [ ] Apply \`ci:approved\` label to run \`OpenRattle Governance & Hygiene Gates\` (\`scripts/check_openrattle.sh --strict\`)
+          - [ ] If \`antt/\` changed, confirm \`CI — AnTT\` passes (including \`--kernel\` + fresh-cache \`antt-core\` when kernel/proof-checking paths change)
+          - [ ] Any OpenRattle patches keep Apache 2.0 §4(b) modification headers and \`CHANGELOG.md\` is updated
+          EOF
+          )"
+          else
+            CONFLICTS="$(git diff --name-only --diff-filter=U || true)"
+            git merge --abort || true
+            echo "Merge conflict detected while syncing ${SHORT_SHA}; leaving main untouched."
+            upsert_issue \
+              "Upstream sync conflict: anthropics/rattle (${SHORT_SHA})" \
+              "$(cat <<EOF
+          \`upstream-main\` was fast-forwarded to \`${UPSTREAM_SHA}\`, but merging into \`main\` produced conflicts. \`main\` was **not** modified.
+
+          ### Upstream commits pending
+          \`\`\`text
+          ${COMMIT_LOG}
+          \`\`\`
+
+          ### Conflicting paths
+          \`\`\`text
+          ${CONFLICTS}
+          \`\`\`
+
+          Resolve manually following \`UPSTREAM_SYNC.md\`.
+          EOF
+          )"
+            exit 1
+          fi

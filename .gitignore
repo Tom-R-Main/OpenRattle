@@ -1,0 +1,5 @@
+# OpenRattle workspace ignores (additive; upstream anthropics/rattle has no root .gitignore)
+.DS_Store
+__pycache__/
+*.py[cod]
+openrattle/lean/.lake/

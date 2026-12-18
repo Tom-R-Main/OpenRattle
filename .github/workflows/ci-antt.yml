@@ -1,0 +1,194 @@
+name: CI — AnTT (devloop + fresh-cache + verified kernel)
+
+# Cost protection: NEVER runs automatically on PR open/push or merge.
+# External fork PRs are also blocked at the GitHub repo level
+# (`approval_policy = all_external_contributors`).
+# To run on a PR, @Tom-R-Main must explicitly apply the `ci:approved` label
+# (remove and re-apply to re-run after new commits) or trigger `workflow_dispatch`.
+on:
+  pull_request:
+    branches: [main]
+    types: [labeled]
+    paths:
+      - "antt/**"
+      - ".github/workflows/ci-antt.yml"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "devloop.sh verification tier"
+        type: choice
+        default: kernel
+        options:
+          - landing
+          - kernel
+          - full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-antt-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect-scope:
+    name: Detect AnTT change scope
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+       github.event.label.name == 'ci:approved' &&
+       github.actor == 'Tom-R-Main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      kernel_or_proof_changed: ${{ steps.scope.outputs.kernel_or_proof_changed }}
+      full_gate_required: ${{ steps.scope.outputs.full_gate_required }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed paths
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ inputs.mode }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$INPUT_MODE" == "full" ]]; then
+              echo "kernel_or_proof_changed=true" >> "$GITHUB_OUTPUT"
+              echo "full_gate_required=true" >> "$GITHUB_OUTPUT"
+            elif [[ "$INPUT_MODE" == "kernel" ]]; then
+              echo "kernel_or_proof_changed=true" >> "$GITHUB_OUTPUT"
+              echo "full_gate_required=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "kernel_or_proof_changed=false" >> "$GITHUB_OUTPUT"
+              echo "full_gate_required=false" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          CHANGED="$(git diff --name-only "${PR_BASE_SHA}...HEAD")"
+          echo "Changed files under review:"
+          echo "$CHANGED"
+
+          # Upgrade to --kernel + fresh-cache + Aeneas-verified antt-core whenever kernel,
+          # proof-checking, antt-core's dependency closure, standard/mathlib sources, toolchain,
+          # or gate files change.
+          if grep -Eq '^antt/(kernels/|crates/(antt-core|antt-terms|antt-elab|antt-appendvec|antt-bytes|antt-text|antt-native|antt-meter|antt-ide)/|lib/|mathlib/|Cargo\.toml$|Cargo\.lock$|rust-toolchain\.toml$|devloop\.sh$)' <<<"$CHANGED"; then
+            echo "kernel_or_proof_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "kernel_or_proof_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "full_gate_required=false" >> "$GITHUB_OUTPUT"
+
+  antt-devloop:
+    name: AnTT devloop.sh gate (Linux)
+    needs: detect-scope
+    # Standard public-repo runner only (ubuntu-latest); never request paid larger runners.
+    # Note: antt/README.md reports ~15 min and 9+ GiB RAM for release builds, and full
+    # devloop.sh peaks around 38 GiB RAM.
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13 (Unicode 15.1.0 required by invisible_characters.py)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install pinned Rust toolchain from antt/rust-toolchain.toml
+        working-directory: antt
+        run: |
+          set -euo pipefail
+          CHANNEL="$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')"
+          rustup toolchain install "$CHANNEL" --profile minimal --component clippy --component rustfmt
+          rustc -Vv
+          cargo -V
+
+      - name: Run antt/devloop.sh (driver-first gate)
+        working-directory: antt
+        env:
+          FMT_CHECK: "1"
+          DEVLOOP_TEST_POOL: "4"
+          FULL_GATE: ${{ needs.detect-scope.outputs.full_gate_required }}
+          KERNEL_CHANGED: ${{ needs.detect-scope.outputs.kernel_or_proof_changed }}
+        run: |
+          set -euo pipefail
+          # devloop.sh exits 2 if RUSTFLAGS or CARGO_ENCODED_RUSTFLAGS are set
+          # because they override tools/cfg/*.toml.
+          unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
+
+          if [[ "$FULL_GATE" == "true" ]]; then
+            echo "Running full gate: FMT_CHECK=1 ./devloop.sh"
+            ./devloop.sh
+          elif [[ "$KERNEL_CHANGED" == "true" ]]; then
+            echo "Running kernel gate: FMT_CHECK=1 ./devloop.sh --landing --kernel"
+            ./devloop.sh --landing --kernel
+          else
+            echo "Running landing gate: FMT_CHECK=1 ./devloop.sh --landing"
+            ./devloop.sh --landing
+          fi
+
+  antt-verified-kernel-recheck:
+    name: Fresh-cache + Aeneas-verified kernel recheck (antt/lib smoke)
+    needs: detect-scope
+    if: >-
+      needs.detect-scope.outputs.kernel_or_proof_changed == 'true' ||
+      github.event_name == 'workflow_dispatch'
+    # Standard ubuntu-latest only (public repo = 16 GiB RAM; private 7 GiB runners may OOM
+    # under fat LTO). Rechecks antt/lib (85 modules) as the core-checker gate; rattle/** and
+    # x86-model/** require dedicated x86-64 Linux Bazel/Lean machines.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install pinned Rust toolchain from antt/rust-toolchain.toml
+        working-directory: antt
+        run: |
+          set -euo pipefail
+          CHANNEL="$(python3 -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml", "rb"))["toolchain"]["channel"])')"
+          rustup toolchain install "$CHANNEL" --profile minimal --component clippy --component rustfmt
+          rustc -Vv
+          cargo -V
+
+      - name: Build release antt and antt-core (locked, overflow-checks=true)
+        working-directory: antt
+        run: |
+          set -euo pipefail
+          unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
+          cargo build --release --locked -p antt -p antt-core
+
+      - name: Fresh-cache check of antt/lib via antt check --no-cache (trust=fresh-cache-fast)
+        working-directory: antt
+        run: |
+          set -euo pipefail
+          # Verified against antt/crates/antt-cli/src/lib.rs: --no-cache reads and
+          # writes nothing in the cache directory and checks every module fresh.
+          target/release/antt check --no-cache lib
+
+      - name: Second-kernel recheck of antt/lib via antt-core (trust=verified-kernel-aeneas)
+        working-directory: antt
+        run: |
+          set -euo pipefail
+          # Verified against antt/docs/core-checker.md and antt/crates/antt-core/src/lib.rs:
+          # 1. Populate a brand-new empty ANTT_CACHE_DIR with no --interfaces / --recheck-links.
+          # 2. Recheck with --kernel both (fast kernel `new` AND Aeneas-verified slow kernel `proved`,
+          #    which runs on Linux; note per antt/docs/core-checker.md this is a second check, not
+          #    an independent one, and the Lean proof for `proved` is unpublished).
+          FRESH_CACHE="$(mktemp -d)"
+          trap 'rm -rf "$FRESH_CACHE"' EXIT
+          ANTT_CACHE_DIR="$FRESH_CACHE" target/release/antt check lib
+          target/release/antt-core --kernel both --show std.Nat.add_comm "$FRESH_CACHE"

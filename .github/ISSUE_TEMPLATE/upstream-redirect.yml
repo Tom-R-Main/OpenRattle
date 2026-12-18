@@ -1,0 +1,60 @@
+name: Upstream Redirect (from anthropics/rattle)
+description: Migrate or nominate an open PR or issue from anthropics/rattle for review and curation in OpenRattle
+title: "[Upstream Redirect]: "
+labels: ["upstream-redirect", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome to **OpenRattle**! Upstream `anthropics/rattle` is an unmaintained research preview that does not accept contributions. Use this form to bring an upstream PR or issue here so we can audit, test, and (when in scope) cleanly cherry-pick or resolve it with full Apache 2.0 attribution.
+
+        Please **do not** post automated redirect spam on `anthropics/rattle` threads.
+
+  - type: input
+    id: upstream_url
+    attributes:
+      label: Upstream PR or Issue URL
+      placeholder: "https://github.com/anthropics/rattle/pull/..."
+    validations:
+      required: true
+
+  - type: input
+    id: author
+    attributes:
+      label: Original author & preferred attribution
+      description: GitHub handle and optional `Co-authored-by:` name/email if you are the author (or note if you are nominating someone else's public Apache-2.0 PR).
+      placeholder: "@handle / Name <email>"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Change category
+      options:
+        - "antt/ portability, build, or ergonomics fix"
+        - "antt/ trusted core or proof-checking fix"
+        - "rattle/ frontend, stdlib, or Bazel fix"
+        - "x86-model/ fix or benchmark"
+        - "Large architectural / multi-target / research proposal (Open Question RFC)"
+        - "Documentation or tooling"
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem summary & verification status
+      description: Summarize the bug/feature, which files are touched, and what verification has already been run (including trust level achieved).
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Attribution & License Confirmation
+      options:
+        - label: I understand OpenRattle is an independent Apache 2.0 community fork (not affiliated with Anthropic PBC) and contributions are licensed under Apache 2.0.
+          required: true
+        - label: If this touches upstream files, I am willing to include Apache 2.0 §4(b) modification notices and pass OpenRattle's verification gates.
+          required: true

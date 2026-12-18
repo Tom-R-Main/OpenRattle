@@ -1,0 +1,57 @@
+name: Bug Report
+description: Report a reproducible bug in OpenRattle, AnTT, Rattle, x86-model, or CI/hygiene scripts
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Note:** OpenRattle is an **independent, community-maintained Apache 2.0 fork** of Anthropic's Rattle research preview (not an official Anthropic repository). Please do not report security vulnerabilities in unverified/untrusted code as production incidents — see `rattle/docs/THREAT_MODEL.md`.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - "antt/ (proof assistant, CLI, LSP, portability)"
+        - "antt/ trusted core (kernels/, antt-core, antt-terms, antt-elab)"
+        - "rattle/ (compiler, stdlib, logic, Bazel)"
+        - "x86-model/ (Lean/AnTT processor & Linux model)"
+        - "openrattle/ (lean scaffold, ledger, research, triage)"
+        - "Governance / scripts / GitHub Actions CI"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Host OS, architecture, and toolchain
+      description: Include OS/arch (e.g., Ubuntu 24.04 x86_64, macOS 15 arm64, Windows 11), Rust/Lean/Bazel version, and commit SHA.
+      placeholder: "e.g. macOS 15.4 aarch64, rustc 1.97.1, commit 3237c1496"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Exact command and minimal reproducer
+      description: Paste the exact command invoked (including env vars such as ANTT_CACHE_DIR or FMT_CHECK) and minimal input.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior vs expected behavior
+      description: Include exact error output, exit code, and whether a fresh cache (`--no-cache` or empty `ANTT_CACHE_DIR`) reproduces it.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I tested with a fresh cache (or confirmed the bug is specifically cache-related).
+        - label: I checked `rattle/docs/THREAT_MODEL.md` and `antt/docs/overview.md` to verify this is not an already-documented limitation.

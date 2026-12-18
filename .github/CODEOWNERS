@@ -1,0 +1,14 @@
+# OpenRattle trusted governance, compliance gates, and human-owned formal boundaries.
+# Changes to any file below require explicit maintainer sign-off.
+
+/LICENSE                                    @Tom-R-Main
+/NOTICE                                     @Tom-R-Main
+/OPENRATTLE.md                              @Tom-R-Main
+/CONTRIBUTING.md                            @Tom-R-Main
+/UPSTREAM_SYNC.md                           @Tom-R-Main
+/.github/                                   @Tom-R-Main
+/scripts/                                   @Tom-R-Main
+/openrattle/lean/OpenRattle/Statements/     @Tom-R-Main
+/openrattle/lean/scripts/PrintAxioms.lean   @Tom-R-Main
+/openrattle/ledger/results.jsonl            @Tom-R-Main
+/.agents/skills/rattle/                     @Tom-R-Main

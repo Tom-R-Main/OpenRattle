@@ -1,0 +1,8 @@
+name = "openrattle"
+defaultTargets = ["OpenRattle"]
+
+# Zero-dependency pure Lean 4 project pinned to the locally installed v4.35.0 toolchain.
+# Models core Rattle contract/effect/resource-bound/trust-level metatheory for fast
+# Lean 4 vs AnTT A/B prototyping before changing Rattle's 13M+ LOC codebase.
+[[lean_lib]]
+name = "OpenRattle"

@@ -1,0 +1,73 @@
+name: OpenRattle Governance & Hygiene Gates
+
+# Cost protection: PRs NEVER trigger CI automatically on open/push.
+# External fork PRs are also blocked at the GitHub repo level
+# (`approval_policy = all_external_contributors`).
+# To run on a PR, @Tom-R-Main must apply the `ci:approved` label
+# (remove and re-apply to re-run after new commits) or trigger `workflow_dispatch`.
+on:
+  pull_request:
+    branches: [main]
+    types: [labeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openrattle-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  governance-and-hygiene:
+    name: Notices, Apache 2.0 §4(b), Ledger & Lean Hygiene
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.label.name == 'ci:approved' &&
+       github.actor == 'Tom-R-Main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure upstream-main baseline ref is available
+        run: |
+          set -euo pipefail
+          if ! git rev-parse --verify --quiet refs/heads/upstream-main >/dev/null; then
+            if git rev-parse --verify --quiet refs/remotes/origin/upstream-main >/dev/null; then
+              git branch upstream-main refs/remotes/origin/upstream-main
+            else
+              git fetch --no-tags https://github.com/anthropics/rattle.git main:refs/heads/upstream-main
+            fi
+          fi
+          git rev-parse --short upstream-main
+
+      - name: Install pinned Lean 4 toolchain (if openrattle/lean exists)
+        id: lean-setup
+        run: |
+          set -euo pipefail
+          if [[ -f openrattle/lean/lean-toolchain ]]; then
+            TOOLCHAIN="$(tr -d '[:space:]' < openrattle/lean/lean-toolchain)"
+            echo "Found openrattle/lean/lean-toolchain: ${TOOLCHAIN}"
+            curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+              | sh -s -- -y --no-modify-path --default-toolchain "${TOOLCHAIN}"
+            echo "${HOME}/.elan/bin" >> "$GITHUB_PATH"
+          else
+            echo "No openrattle/lean/lean-toolchain yet; skipping elan setup."
+          fi
+
+      - name: Run scripts/check_openrattle.sh --strict
+        run: |
+          set -euo pipefail
+          ./scripts/check_openrattle.sh --strict
+
+      - name: Emit JSON compliance summary
+        if: always()
+        run: |
+          python3 scripts/check_notices.py --json || true
+          python3 scripts/check_openrattle_ledger.py --json || true

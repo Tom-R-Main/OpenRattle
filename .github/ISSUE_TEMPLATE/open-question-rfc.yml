@@ -1,0 +1,59 @@
+name: Open Question RFC
+description: Propose a grounded research design or incremental milestone for one of Rattle's 10 Open Questions
+title: "[RFC]: "
+labels: ["rfc", "research"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template to propose a grounded research design, barrier analysis, or small formal prototype (in `openrattle/lean/` or AnTT) for one of the 10 open questions in `README.md` and `openrattle/research/`.
+
+  - type: dropdown
+    id: open_question
+    attributes:
+      label: Target Open Question
+      options:
+        - "01 — Surface Effect System (syscalls, never_panics, total, unconfined)"
+        - "02 — Contract Legibility & Pit of Success"
+        - "03 — Resource Bounds (Stack & Heap Overflow Freedom)"
+        - "04 — Liveness & Constant-Time / Side-Channel Resistance"
+        - "05 — Compositional Verified FFI"
+        - "06 — Freestanding Kernel Development & Hardware Models"
+        - "07 — Multi-Target Architecture & OS Verification"
+        - "08 — Scaling Verification to Distributed Systems"
+        - "09 — Incremental Adoption (Rust, JS, JVM, .NET)"
+        - "10 — Toolchain Ergonomics, Non-Bazel Builds & Package Registry"
+    validations:
+      required: true
+
+  - type: textarea
+    id: codebase_grounding
+    attributes:
+      label: Codebase grounding (existing files & behavior)
+      description: Cite the real files, compiler passes, logic modules, or docs in `rattle/`, `antt/`, or `x86-model/` that this proposal builds on.
+    validations:
+      required: true
+
+  - type: textarea
+    id: barriers
+    attributes:
+      label: Technical barriers & TCB / soundness checklist
+      description: What are the hardest soundness, TCB, or engineering barriers? Could this weaken an existing guarantee or require new axioms?
+    validations:
+      required: true
+
+  - type: textarea
+    id: milestone
+    attributes:
+      label: Community-feasible incremental milestone
+      description: What small, falsifiable milestone can human contributors and available models build and verify cleanly today (e.g., a Lean 4 model in `openrattle/lean/` or a bounded linter/tool)?
+    validations:
+      required: true
+
+  - type: textarea
+    id: verification_plan
+    attributes:
+      label: Verification plan & target trust level
+      description: Specify exact tests/proofs and target trust level (`local-check`, `fresh-cache-fast`, `verified-kernel-aeneas`, or `lean-checked`).
+    validations:
+      required: true
