@@ -92,7 +92,7 @@ target/release/antt-core --kernel both --show std.Nat.add_comm "$FRESH_CACHE"
 OpenRattle has no dedicated CI funding and uses two layers of protection so untrusted or drive-by PRs never burn Actions minutes:
 
 1. **Repository-level gate:** `Tom-R-Main/OpenRattle` sets `fork-pr-contributor-approval` to **`all_external_contributors`**, blocking any external fork PR before GitHub even parses its workflow files.
-2. **Workflow label gate:** Both `.github/workflows/ci-antt.yml` and `.github/workflows/openrattle-gates.yml` run on PRs **only** when `@Tom-R-Main` explicitly applies the `ci:approved` label (remove and re-apply to re-run after new pushes) or triggers `workflow_dispatch`. Contributors should always run `./scripts/check_openrattle.sh` locally before requesting review.
+2. **Workflow label gate:** Both `.github/workflows/ci-antt.yml` and `.github/workflows/openrattle-gates.yml` run on PRs **only** when `@Tom-R-Main` explicitly applies the `ci:approved` label (remove and re-apply to re-run after new pushes) or triggers `workflow_dispatch`. Contributors should always run `./scripts/check_openrattle.sh` locally before requesting review. Optional [GitHub Sponsors](https://github.com/sponsors/Tom-R-Main) funding goes 100% toward scaling CI compute and infrastructure for community PRs.
 
 > **CI scope note:** `.github/workflows/ci-antt.yml` currently covers `antt/` (`devloop.sh` plus the `antt/lib` 85-module fresh-cache + `antt-core --kernel both` smoke recheck) on standard `ubuntu-latest` runners. Full `rattle/**` Bazel bootstraps and `x86-model/**` Lean builds are not yet run in GitHub Actions and must be verified on dedicated x86-64 Linux hardware.
 
