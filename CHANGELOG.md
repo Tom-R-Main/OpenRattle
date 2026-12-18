@@ -34,3 +34,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - **`README.md` (Apache 2.0 §4(b) modified upstream file):** Replaced Anthropic's unmaintained research-preview landing copy with OpenRattle's community fork overview, initial scope, 10 open-questions RFC index, verification trust ladder, CI cost-protection & GitHub Sponsors notes, and explicit non-affiliation and Apache 2.0 attribution notices.
+- **Wave 1 Tier A upstream community fixes (Apache 2.0 §4(b) modified upstream files + attribution):**
+  - `antt/crates/antt-lsp/src/position.rs`, `antt/crates/antt-lsp/src/tests.rs` (cherry-picked from `anthropics/rattle#45`, `@ilia-ershov`): handle CR and CRLF line breaks in LSP UTF-16 positions and ranges.
+  - `.gitattributes` (cherry-picked from `anthropics/rattle#40`, `@404khai`, addresses upstream `#19`): pin `*.antt` and `antt-project.json` to LF on Windows `core.autocrlf=true` checkouts without altering binary fixtures.
+  - `antt/crates/antt-cli/src/lib.rs`, `antt/crates/antt/tests/cli_flags.rs` (cherry-picked from `anthropics/rattle#41`, `@404khai`, addresses upstream `#20`): exit `2` with a targeted error when `antt help <unknown>` names no command.
+  - `rattle/logic/floats/antt-project.json` (cherry-picked from `anthropics/rattle#39`, `@404khai`, addresses upstream `#18`): add `"char"` and `"string"` to `native-extensions`, fixing 354 failing modules in `antt check .` (now 902/902 modules, 17,352 declarations admitted).
+  - `antt/crates/antt-text/src/ide.rs`, `antt/crates/antt-text/src/tests.rs` (cherry-picked from `anthropics/rattle#25`, `@meiiie`): index core declaration sites alongside uses in `CoreAnalysis::names` to avoid linear scans on IDE lookups.
