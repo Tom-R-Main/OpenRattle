@@ -1,6 +1,6 @@
 # Upstream PR & Issue Triage (`anthropics/rattle`)
 
-- **Snapshot timestamp:** `2026-12-18T21:25:00Z`
+- **Snapshot timestamp:** `2026-12-18T22:40:00Z` (updated with PR `#45`)
 - **Upstream repository:** `https://github.com/anthropics/rattle`
 - **Base commit audited:** `3237c1496bb7566637d2bacf51c67d8c984d4e56` (`Initial release`)
 - **Upstream status:** Research preview — not maintained and not accepting contributions (`README.md`, `antt/README.md`).
@@ -12,11 +12,11 @@
 
 | Category | Count | Items |
 | --- | ---: | --- |
-| **Open PRs — Tier A (Near-term cherry-pick)** | 6 | `#41`, `#40`, `#39`, `#25`, `#17`, `#23` |
+| **Open PRs — Tier A (Near-term cherry-pick)** | 7 | `#45`, `#41`, `#40`, `#39`, `#25`, `#17`, `#23` |
 | **Open PRs — Tier B (Valuable, needs deeper verification/scoping)** | 3 | `#22`, `#21`, `#38` |
 | **Open PRs — Tier C (Architectural / RFC track)** | 1 | `#3` |
 | **Open PRs — Tier D (Spam / out-of-scope)** | 1 | `#27` |
-| **Total Open PRs** | **11** | |
+| **Total Open PRs** | **12** | |
 | **Open Issues — Technical bugs & portability** | 9 | `#42`, `#20`, `#19`, `#18`, `#9`, `#8`, `#7`, `#6`, `#4` |
 | **Open Issues — Design, roadmap & governance** | 6 | `#33`, `#31`, `#24`, `#13`, `#5`, `#2` |
 | **Open Issues — Noise, off-topic & low-signal** | 14 | `#37`, `#36`, `#35`, `#34`, `#32`, `#30`, `#29`, `#28`, `#26`, `#16`, `#15`, `#11`, `#10`, `#1` |
@@ -24,7 +24,7 @@
 
 ---
 
-## Part 1: Open Pull Requests (All 11 Audited)
+## Part 1: Open Pull Requests (All 12 Audited)
 
 ### Tier Classification Criteria
 
@@ -39,6 +39,7 @@
 
 | PR | Tier | Area / Trust Boundary | Files (`+/-`) | Bug Verified Locally? | Trusted Kernel Touched? | Required Verification Gate | Author & `Co-authored-by:` Attribution |
 | --- | :---: | --- | --- | :---: | :---: | --- | --- |
+| **#45** | **A** | `antt-lsp` UTF-16 line positions | 2 (`+44/-7`) | Yes (`antt-lsp/src/position.rs:16-89`) | No *(LSP editor protocol only)* | `FMT_CHECK=1 ./devloop.sh antt-lsp` + `cargo test --locked -p antt-lsp` | `Ilia Ershov` (`@ilia-ershov`; extract trailer from commit at cherry-pick time) |
 | **#41** | **A** | `antt-cli` CLI parsing | 2 (`+49/-23`) | Yes (`antt-cli/src/lib.rs:5936-5995`) | No | `FMT_CHECK=1 ./devloop.sh --landing antt-cli` + `antt` `cli_flags` test | `404khai <160283456+404khai@users.noreply.github.com>` *(upstream commit also lists `capy-ai[bot]`)* |
 | **#40** | **A** | Repo root `.gitattributes` | 1 (`+11/-0`) | Yes (no `.gitattributes` exists) | No | `git -c core.autocrlf=true` clone test + `scripts/check_openrattle.sh` | `404khai <160283456+404khai@users.noreply.github.com>` *(upstream commit also lists `capy-ai[bot]`)* |
 | **#39** | **A** | `rattle/logic/floats` config | 1 (`+3/-1`) | Yes (`rattle/logic/floats/antt-project.json`) | No | Cold `antt check --no-cache .` and `antt check src` in `rattle/logic/floats` | `404khai <160283456+404khai@users.noreply.github.com>` *(upstream commit also lists `capy-ai[bot]`)* |
@@ -54,6 +55,13 @@
 ---
 
 ### Detailed Per-PR Technical Audits
+
+#### PR #45 — `Fix AnTT LSP positions at CR and CRLF line breaks` (**Tier A**)
+- **Branch:** `positions` (`ilia-ershov`, `+44/-7` across 2 files)
+- **Files:** `antt/crates/antt-lsp/src/position.rs` (`+12/-5`), `antt/crates/antt-lsp/src/tests.rs` (`+32/-2`)
+- **Cross-check against local tree:** Confirmed at `antt/crates/antt-lsp/src/position.rs:16-89`. `LineIndex::line_span` already strips both `\n` and `\r`, but `new()` only split on `\n`, `position()` used raw `starts[line]..offset`, `offset()` ignored `\r`, and `range_json()` shrunk diagnostics covering only `\r` of a `\r\n` pair to an empty range.
+- **Soundness & minimality:** Exceptional quality. Brings `LineIndex` into full LSP 3.17 compliance (`\n`, `\r\n`, lone `\r`) while preserving AnTT's parser rejection of carriage returns. Author verified `FMT_CHECK=1 ./devloop.sh antt-lsp` on Linux arm64, 29 tests in debug/release on macOS arm64, and exhaustive equivalence against `vscode-languageserver-textdocument` 1.0.16 across all 97,656 strings up to length 7 over `{a, λ, 𝕀, CR, LF}`.
+- **Gate:** `FMT_CHECK=1 ./devloop.sh antt-lsp` plus `cargo test --locked -p antt-lsp`.
 
 #### PR #41 — `fix(antt): exit 2 when a help request names no command` (**Tier A**)
 - **Closes:** Issue `#20`

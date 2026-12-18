@@ -76,7 +76,14 @@ Every PR, benchmark, and ledger entry states the highest trust level actually ex
 
 ## Getting started
 
-- **Run OpenRattle's hygiene, notice, ledger, and Lean 4 checks:**
+Read [GETTING_STARTED.md](GETTING_STARTED.md) for all four setup paths (macOS/Linux AnTT quickstart, Lean 4 companion scaffold, Linux `antt-core` second-kernel recheck, and full x86-64 Linux Rattle builds).
+
+- **Fastest start in AnTT (macOS or Linux, ~3–4 min first build, <1s checks after):**
+  ```sh
+  ./scripts/quickstart.sh
+  ```
+  Builds `antt` into `~/.cache/openrattle/antt-target`, verifies [openrattle/examples/quickstart-antt](openrattle/examples/quickstart-antt/README.md) (`19` declarations, `0` holes, `0` axioms), and runs OpenRattle's hygiene gates.
+- **Run OpenRattle's governance, notice, ledger, and Lean 4 checks:**
   ```sh
   ./scripts/check_openrattle.sh --strict
   ```

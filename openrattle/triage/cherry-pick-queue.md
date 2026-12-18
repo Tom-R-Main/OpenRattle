@@ -24,6 +24,7 @@ Zero impact on trusted proof kernels; highest immediate contributor DX payoff.
 
 | Order | Upstream PR | Closes | Target Path(s) | Attribution Trailer | Verification Gate Before Merge |
 | :---: | :---: | :---: | --- | --- | --- |
+| **1.0** | `#45` (`positions`) | — | `antt/crates/antt-lsp/src/position.rs`, `antt/crates/antt-lsp/src/tests.rs` | `Ilia Ershov` (`@ilia-ershov`; extract `Co-authored-by:` from upstream commit at cherry-pick time) | `FMT_CHECK=1 ./devloop.sh antt-lsp` + `cargo test --locked -p antt-lsp` |
 | **1.1** | `#40` (`d85cf73f4a`) | `#19` | `.gitattributes` | `Co-authored-by: 404khai <160283456+404khai@users.noreply.github.com>` *(upstream commit also credits `capy-ai[bot]`)* | `git -c core.autocrlf=true` clone test confirming LF on `*.antt` and `antt-project.json`, binary fixtures untouched; `scripts/check_openrattle.sh` |
 | **1.2** | `#41` (`eacdad4091`) | `#20` | `antt/crates/antt-cli/src/lib.rs`, `antt/crates/antt/tests/cli_flags.rs` | `Co-authored-by: 404khai <160283456+404khai@users.noreply.github.com>` | `FMT_CHECK=1 ./devloop.sh --landing antt-cli` + `cargo test --locked -p antt --test cli_flags` |
 | **1.3** | `#39` (`8490f5d578`) | `#18` | `rattle/logic/floats/antt-project.json` | `Co-authored-by: 404khai <160283456+404khai@users.noreply.github.com>` | Cold `antt check --no-cache .` (expect 902 modules, 0 errors) and `antt check --no-cache src` in `rattle/logic/floats` |

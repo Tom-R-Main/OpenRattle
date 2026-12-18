@@ -337,7 +337,20 @@ def probe_tools(root: Path) -> dict[str, str | None]:
     repo_root = find_repo_root(root)
     search_roots = [root] if root == repo_root else [root, repo_root]
 
-    def find_bin(name: str, local_candidates: Iterable[str]) -> str | None:
+    cache_target = Path(
+        os.environ.get(
+            "OPENRATTLE_ANTT_TARGET_DIR",
+            Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+            / "openrattle"
+            / "antt-target",
+        )
+    )
+
+    def find_bin(
+        name: str,
+        local_candidates: Iterable[str],
+        abs_candidates: Iterable[Path] = (),
+    ) -> str | None:
         found = shutil.which(name)
         if found:
             return found
@@ -346,17 +359,23 @@ def probe_tools(root: Path) -> dict[str, str | None]:
                 cand = base / rel
                 if cand.is_file() and os.access(cand, os.X_OK):
                     return str(cand)
+        for cand in abs_candidates:
+            if cand.is_file() and os.access(cand, os.X_OK):
+                return str(cand)
         return None
 
     return {
         "bazel": find_bin("bazel", ()),
         "rattle": find_bin("rattle", ("rattle/build/rattle", "build/rattle")),
         "antt": find_bin(
-            "antt", ("antt/target/release/antt", "target/release/antt")
+            "antt",
+            ("antt/target/release/antt", "target/release/antt", "antt/target/debug/antt", "target/debug/antt"),
+            (cache_target / "release" / "antt", cache_target / "debug" / "antt"),
         ),
         "antt-core": find_bin(
             "antt-core",
-            ("antt/target/release/antt-core", "target/release/antt-core"),
+            ("antt/target/release/antt-core", "target/release/antt-core", "antt/target/debug/antt-core", "target/debug/antt-core"),
+            (cache_target / "release" / "antt-core", cache_target / "debug" / "antt-core"),
         ),
         "lake": find_bin("lake", ()),
         "cargo": find_bin("cargo", ()),

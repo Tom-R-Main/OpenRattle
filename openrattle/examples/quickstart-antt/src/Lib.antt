@@ -1,0 +1,91 @@
+-- OpenRattle Quickstart (AnTT)
+-- A self-contained, verified introduction to the AnTT proof layer used by Rattle specs and proofs.
+-- Check with: antt check --no-cache src
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from native.Bool use ltb
+from native.Decide use dec_lt
+from std.Bool use cond
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Path use ap, refl, subst, ◌≡◌
+
+-- 1. Specification helpers (`abbrev pub` unfolds automatically in contracts and tactics).
+abbrev pub larger : ℕ → ℕ → ℕ
+larger x y = cond (ltb x y) y x
+
+abbrev pub clamp : ℕ → ℕ → ℕ → ℕ
+clamp lo hi x = cond (ltb x lo) lo (cond (ltb hi x) hi x)
+
+-- 2. Tactics are bidirectional terms (`omega`, `grind`, `simp`, `rw`), not `by` scripts.
+pub larger_bounds : (x y : ℕ) → (x ≤ larger x y) × (y ≤ larger x y)
+larger_bounds x y = grind
+
+pub larger_comm : (x y : ℕ) → larger x y ≡ larger y x
+larger_comm x y = grind
+
+pub clamp_in_bounds : (lo hi x : ℕ) → lo ≤ hi → (lo ≤ clamp lo hi x) × (clamp lo hi x ≤ hi)
+clamp_in_bounds lo hi x h = grind
+
+-- 3. Definitions without `abbrev` stay opaque until opened explicitly with `unfolding`.
+pub double : ℕ → ℕ
+double n = n + n
+
+pub double_three : double 3 ≡ 6
+unfolding double
+double_three = refl
+
+pub double_mono : (a b : ℕ) → a ≤ b → double a ≤ double b
+unfolding double
+double_mono a b h = omega h
+
+-- 4. Induction is structural recursion; pass the recursive call to a tactic.
+abbrev pub below : ℕ → List ℕ → List ℕ
+below _ [] = []
+below limit (x ∷ xs) = cond (ltb x limit) [ x ] [] ++ below limit xs
+
+pub below_append :
+    (limit : ℕ) (xs ys : List ℕ) → below limit (xs ++ ys) ≡ below limit xs ++ below limit ys
+below_append _ [] _ = refl
+below_append limit (x ∷ xs) ys = grind (append_assoc, below_append limit xs ys)
+
+-- 5. Record invariants (the AnTT counterpart of Rattle ghost fields on structs).
+pub record BoundedCounter : Type 0 where
+  pub value : ℕ
+  pub limit : ℕ
+  pub ok : value ≤ limit
+
+pub mk_counter : (limit : ℕ) → BoundedCounter
+mk_counter limit = record { value = 0; limit = limit; ok = omega }
+
+-- Precondition-checked update (caller proves `c.value < c.limit`).
+pub inc_checked : (c : BoundedCounter) → c.value < c.limit → BoundedCounter
+inc_checked c h = record c { value = c.value + 1; ok = omega (h, c.ok) }
+
+pub inc_checked_step :
+    (c : BoundedCounter) (h : c.value < c.limit) → (inc_checked c h).value ≡ c.value + 1
+unfolding inc_checked
+inc_checked_step c h = refl
+
+-- Dependent runtime branching using `dec_lt` (`yes`/`no` are built in; `yes lt` carries `c.value < c.limit`).
+pub inc_saturating_step : (c : BoundedCounter) → Dec (c.value < c.limit) → BoundedCounter
+inc_saturating_step c (yes lt) = record c { value = c.value + 1; ok = omega (lt, c.ok) }
+inc_saturating_step c (no _) = c
+
+pub inc_saturating : BoundedCounter → BoundedCounter
+inc_saturating c = inc_saturating_step c (dec_lt c.value c.limit)
+
+pub inc_saturating_limit : (c : BoundedCounter) → (inc_saturating c).limit ≡ c.limit
+unfolding inc_saturating inc_saturating_step
+inc_saturating_limit c = go (dec_lt c.value c.limit)
+  where
+    go : (d : Dec (c.value < c.limit)) → (inc_saturating_step c d).limit ≡ c.limit
+    go (yes _) = refl
+    go (no _) = refl
+
+pub inc_saturating_stays_bounded : (c : BoundedCounter) → (inc_saturating c).value ≤ c.limit
+inc_saturating_stays_bounded c =
+    subst (λ k. (inc_saturating c).value ≤ k) (inc_saturating_limit c) (inc_saturating c).ok
+
+-- 6. Path algebra (Cartesian cubical equality `≡`).
+pub double_congr : (a b : ℕ) → a ≡ b → double a ≡ double b
+double_congr a b p = ap double p
