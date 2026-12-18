@@ -69,6 +69,6 @@ git merge --no-ff upstream-main -m "chore(sync): merge upstream-main (${SHORT_SH
 To keep syncing effortless across a 13M+ LOC monorepo:
 
 1. **Prefer additive files** inside `openrattle/`, `scripts/`, `.github/`, and `.agents/skills/rattle/` over editing upstream files.
-2. **Never edit upstream `README.md`, `LICENSE`, `NOTICE`, `AGENTS.md`, or `CLAUDE.md`** unless an explicit governance RFC approves it.
+2. **Never edit upstream `LICENSE`, `NOTICE`, `AGENTS.md`, or `CLAUDE.md`** (root `README.md` is the one intentional OpenRattle landing-page override, carrying an Apache 2.0 §4(b) notice; keep upstream sub-project READMEs untouched unless an RFC approves it).
 3. **Keep upstream file patches surgical** — one bug or portability fix per commit, with the required Apache 2.0 §4(b) modification header and a `CHANGELOG.md` note.
 4. **Drop superseded cherry-picks cleanly:** If upstream later merges a fix that OpenRattle already cherry-picked, reconcile during the sync PR and record the upstream commit in `CHANGELOG.md`.

@@ -36,7 +36,8 @@ OpenRattle keeps upstream trees intact and isolates fork infrastructure clearly:
 
 | Path | Ownership & Purpose |
 |---|---|
-| `README.md`, `LICENSE`, `NOTICE`, `AGENTS.md`, `CLAUDE.md` | **Upstream verbatim** — never overwritten casually; all upstream notices and licenses remain intact. |
+| `README.md` | **OpenRattle landing page** — derived from upstream `README.md` with an Apache 2.0 §4(b) modification header and `CHANGELOG.md` entry; links to Anthropic's original upstream README. |
+| `LICENSE`, `NOTICE`, `AGENTS.md`, `CLAUDE.md` | **Upstream verbatim** — never overwritten; all upstream notices and licenses remain intact. |
 | `rattle/`, `antt/`, `x86-model/`, `skills/` | **Upstream codebases** — any OpenRattle modification to a file here requires an Apache 2.0 §4(b) modification header and a `CHANGELOG.md` entry. |
 | `OPENRATTLE.md`, `CONTRIBUTING.md`, `UPSTREAM_SYNC.md`, `CHANGELOG.md` | **OpenRattle governance** — fork identity, contributor rules, trust ladder, upstream sync policy, and modification log. |
 | `scripts/` | **OpenRattle mechanical gates** — `check_openrattle.sh`, `check_notices.py`, `check_openrattle_ledger.py`. |
