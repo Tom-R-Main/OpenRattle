@@ -5961,8 +5961,9 @@ fn command(kernel: Option<kernel::Given>) -> ExitCode {
             out.line(format_args!("{help}"));
             return out.ends(ExitCode::SUCCESS);
         }
-        // (a word that is no command is what `antt CMD --help` reports, whichever way it was asked about: the whole usage text would hide it)
-        if help_first {
+        // (a word that is no command is what `antt CMD --help` reports, whichever way it was asked about: the whole usage text would hide it;
+        // a repeated help word such as `antt help help` or `antt --help -h` falls through to the whole usage text)
+        if help_first && !matches!(cmd.as_str(), "help" | "--help" | "-h") {
             return no_such_command(cmd);
         }
     }

@@ -276,8 +276,16 @@ fn a_word_that_is_no_command_is_named() {
             "{args:?}"
         );
     }
-    // (a help word with no name after it still prints the whole usage text, and exits 0)
-    for args in [&["help"][..], &["--help"][..], &["-h"][..]] {
+    // (a help word with no name after it — or a repeated help word — still prints the whole usage text, and exits 0)
+    for args in [
+        &["help"][..],
+        &["--help"][..],
+        &["-h"][..],
+        &["help", "help"][..],
+        &["help", "--help"][..],
+        &["--help", "--help"][..],
+        &["--help", "-h"][..],
+    ] {
         let o = antt(args);
         let out = String::from_utf8_lossy(&o.stdout);
         assert_eq!(o.status.code(), Some(0), "{args:?}: {out}");
