@@ -62,6 +62,8 @@ jobs:
           fi
 
       - name: Run scripts/check_openrattle.sh --strict
+        env:
+          OPENRATTLE_LEDGER_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || 'HEAD' }}
         run: |
           set -euo pipefail
           ./scripts/check_openrattle.sh --strict

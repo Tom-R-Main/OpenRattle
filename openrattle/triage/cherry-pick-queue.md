@@ -18,9 +18,9 @@ See [upstream-prs-and-issues.md](upstream-prs-and-issues.md) for full technical 
 
 ---
 
-## Wave 1 — Immediate Low-Risk Cherry-Picks (Tier A: AnTT & Repo Hygiene)
+## Wave 1 — Immediate Low-Risk Cherry-Picks (Tier A: AnTT & Repo Hygiene) — *Staged in OpenRattle Wave 1 PR*
 
-Zero impact on trusted proof kernels; highest immediate contributor DX payoff.
+Zero impact on trusted proof kernels; highest immediate contributor DX payoff. All five fixes are cherry-picked onto branch `wave1/upstream-tier-a-fixes` with Apache 2.0 §4(b) notices, original `Co-authored-by:` trailers, local macOS verification logged in `openrattle/ledger/results.jsonl`, and pending maintainer `ci:approved` Linux `devloop.sh` CI.
 
 | Order | Upstream PR | Closes | Target Path(s) | Attribution Trailer | Verification Gate Before Merge |
 | :---: | :---: | :---: | --- | --- | --- |
