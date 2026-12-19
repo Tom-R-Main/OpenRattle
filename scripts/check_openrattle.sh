@@ -30,14 +30,17 @@ else
 fi
 
 echo "== 2. OpenRattle append-only ledger"
-LEDGER_BASE_ARGS=()
-if [[ -n "${OPENRATTLE_LEDGER_BASE_REF:-}" ]]; then
-  LEDGER_BASE_ARGS=(--base-ref "$OPENRATTLE_LEDGER_BASE_REF")
-fi
+LEDGER_ARGS=()
 if [[ -n "$STRICT" ]]; then
-  python3 scripts/check_openrattle_ledger.py --require "${LEDGER_BASE_ARGS[@]}"
+  LEDGER_ARGS+=(--require)
+fi
+if [[ -n "${OPENRATTLE_LEDGER_BASE_REF:-}" ]]; then
+  LEDGER_ARGS+=(--base-ref "$OPENRATTLE_LEDGER_BASE_REF")
+fi
+if [[ ${#LEDGER_ARGS[@]} -gt 0 ]]; then
+  python3 scripts/check_openrattle_ledger.py "${LEDGER_ARGS[@]}"
 else
-  python3 scripts/check_openrattle_ledger.py "${LEDGER_BASE_ARGS[@]}"
+  python3 scripts/check_openrattle_ledger.py
 fi
 
 echo "== 3. Scripts and GitHub workflow sanity"
